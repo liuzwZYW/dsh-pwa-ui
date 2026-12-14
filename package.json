@@ -1,7 +1,7 @@
 {
   "name": "@liuzw/dsh-pwa-ui",
-  "version": "1.0.2",
-  "description": "Window Controls Overlay title bar for the DSH web app: the manifest opts in, and the app's own logo row and session header become the window caption. 让 DSH Web 应用清单启用 Window Controls Overlay，把应用自身的 logo 行与会话 header 变成窗口标题栏。",
+  "version": "2.0.0",
+  "description": "Window Controls Overlay title bar for the DSH web app (0.3+): the manifest opts in and the app's own top strip becomes the window caption. 为 DSH Web 应用清单启用 Window Controls Overlay，顶部条带即窗口标题栏。",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -39,13 +39,15 @@
     "screenshots.json",
     "README.md",
     "README.en.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.2.0-rc.2 <0.3.0-0"
+    "@deepseek-ai/dsh": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": "^0.3.0-rc.1"
   },
   "dsh": {
     "bundle": {

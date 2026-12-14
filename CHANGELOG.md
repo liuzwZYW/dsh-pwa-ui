@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.0
+
+Adapted to DSH 0.3, which ships its own Windows titlebar mode.
+
+- The client half now drives the shell instead of drawing the caption: it
+  stamps `html[data-windows-titlebar]` and publishes the caption height from
+  `env(titlebar-area-height)` as `--dsh-windows-titlebar-height`, which the
+  shell's frame, sidebar toggle seat, modal masks and floating panels already
+  read. Everything the plugin used to lay out by hand — the reserved strip,
+  the toggle and "new session" seats, dialog clearance, the header insets, the
+  sidebar brand row's negative margins — is now the shell's layout and was
+  removed, along with every CSS-module hash hook (`_logoRow`, `_root`,
+  `_collapsed`, `_headerBlank`, `_headerSessionless`, `_tabStrip`).
+- The height is re-measured on `geometrychange` and window resize; fullscreen
+  drops the environment to zero, which leaves the mode and restores plain
+  layout.
+- Host half: the manifest route declares `auth: "anonymous"` (routes default to
+  required auth since 0.2.2) and the fallback manifest mirrors the 0.3 shipped
+  one (`display: "standalone"`, PNG icons, `theme_color`).
+- Requirements: `engines.dsh` and the `@deepseek-ai/dsh` peer now accept 0.3
+  (`^0.3.0-rc.1`, `<0.4.0-0`); 0.2 is no longer supported.
+
 ## 1.0.2
 
 - The caption band above the main column is draggable again on the sessionless

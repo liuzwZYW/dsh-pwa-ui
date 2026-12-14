@@ -9,9 +9,10 @@
  * overlay entry, keeping every other field (name, icons, start_url, scope,
  * display) exactly as the frontend declared it.
  *
- * The route is public like the static file it replaces: only the index
- * response passes browser authentication. The Client half draws the title bar
- * and reserves its height.
+ * The route is public like the static file it replaced: since DSH 0.2.2 the
+ * fallback answers the manifest itself behind the required-auth policy, so the
+ * claim declares `auth: "anonymous"`. The Client half turns the overlay on by
+ * stamping `data-windows-titlebar` (the shell's own Windows titlebar mode).
  * @module @liuzw/dsh-pwa-ui
  */
 import { realpathSync } from "node:fs";
@@ -40,8 +41,14 @@ const FALLBACK_MANIFEST = {
   short_name: "DSH",
   start_url: "./",
   scope: "./",
-  display: "fullscreen",
-  icons: [{ src: "favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+  display: "standalone",
+  background_color: "#ffffff",
+  theme_color: "#ffffff",
+  icons: [
+    { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
 };
 
 /**
@@ -101,6 +108,8 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: "exact",
     path: MANIFEST_ROUTE,
+    /* Routes default to required auth since DSH 0.2.2; a manifest is public. */
+    auth: "anonymous",
     handler: async (req, res) => {
       if (req.method !== "GET" && req.method !== "HEAD") {
         res.writeHead(405);
