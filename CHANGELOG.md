@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1
+
+- The caption buttons' backdrop (painted by the browser) was white while the
+  app's own caption strip is the sidebar fill (`--dsw-specific-sidebar-fill`,
+  `#f9fafb` in light theme). The served manifest now declares
+  `theme_color: "#f9fafb"` and the client keeps `<meta name="theme-color">` on
+  the computed caption fill, updating it when the theme changes
+  (`body[data-ds-dark-theme]`), so the strip is one colour edge to edge in
+  both themes.
+
 ## 2.0.0
 
 Adapted to DSH 0.3, which ships its own Windows titlebar mode.

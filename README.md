@@ -28,7 +28,7 @@ dsh plugin --profile web add @liuzw/dsh-pwa-ui
 | 半身 | 文件 | 职责 |
 | --- | --- | --- |
 | 主机 | `index.js` | 接管精确路由 `/manifest.webmanifest`，在自带的 manifest 之上把 `display_override: ["window-controls-overlay"]` 放在首位返回；其余字段（`name`、`short_name`、`start_url`、`scope`、`display`、`icons`）原样透传 `@deepseek-ai/dsh-web-frontend/dist/manifest.webmanifest`，只有读不到时才用内置副本兜底。路由声明 `auth: "anonymous"`：从 0.2.2 起路由默认要求认证，而清单与它取代的静态文件一样是公开的。 |
-| 浏览器 | `client.js` | overlay 真正存在时在 `<html>` 上打 `data-windows-titlebar` 并把 `--dsh-windows-titlebar-height` 设成 `env(titlebar-area-height)`，同时补上拖拽规则；卸载时全部回收。 |
+| 浏览器 | `client.js` | overlay 真正存在时在 `<html>` 上打 `data-windows-titlebar` 并把 `--dsh-windows-titlebar-height` 设成 `env(titlebar-area-height)`，同时补上拖拽规则，并把 `<meta name="theme-color">` 同步到当前主题的标题栏填色；卸载时全部回收。 |
 
 ### 标题栏模式
 
@@ -47,10 +47,10 @@ dsh plugin --profile web add @liuzw/dsh-pwa-ui
 ## 说明与已知耦合
 
 - 零依赖、无构建步骤：包内就是原生 ES 模块，可从 npm 或直接从仓库安装。
-- **标题栏 chrome 的背景**：刷新时浏览器偶尔先把它自己那层背景画在标题栏按钮后面，随后才被应用的重绘覆盖，右上角因此出现一瞬颜色不一致。这正是
+- **标题栏 chrome 的背景**：浏览器用 `theme_color` 画窗口控制按钮背后的底色。插件已经把它对齐到应用自己标题条的填色（`--dsw-specific-sidebar-fill`：浅色 `#f9fafb`、深色 `#1b1b1c`）——清单里声明浅色默认值，页面 `<meta name="theme-color">` 跟随当前主题实时更新——所以整条标题栏颜色一致。刷新时浏览器偶尔先画它自己那层，再被应用重绘覆盖，右上角仍可能出现一瞬色差；这正是
   [`::window-controls-overlay`](https://github.com/WICG/window-controls-overlay/issues/67)
   提案要解决的问题；插件已写入 `::window-controls-overlay { background: transparent }`
-  （两种写法各为一条独立规则，避免未支持的形式连带作废另一条）——该提案尚未实现，当前浏览器会把它们当未知选择器丢弃，等它落地后即自动生效、无需再改插件。在那之前，能影响这层背景的只有 manifest 的 `theme_color`。
+  （两种写法各为一条独立规则，避免未支持的形式连带作废另一条）——该提案尚未实现，当前浏览器会把它们当未知选择器丢弃，等它落地后即自动生效、无需再改插件。在那之前，这层背景由 `theme_color` 决定，插件已经把它对齐到标题栏填色。
 - 插件对准的是前端自带的一小组钩子：`html[data-windows-titlebar]` 模式、`--dsh-windows-titlebar-height` 变量、`data-window-drag` 标记，以及 overlay 检测所用的 `env(titlebar-area-height)`。前端改版若动了这套约定，需要跟着复核。
 - macOS 上同样可用（该模式按变量做前导让位），但没有在真实 macOS 窗口上验证。
 

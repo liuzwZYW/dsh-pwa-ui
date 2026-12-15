@@ -40,7 +40,7 @@ activates the titlebar mode there too.
 | Half | File | Responsibility |
 | --- | --- | --- |
 | Host | `index.js` | Claims the exact route `/manifest.webmanifest` and answers with the shipped manifest plus `display_override: ["window-controls-overlay"]` first; every other field (`name`, `short_name`, `start_url`, `scope`, `display`, `icons`) is passed through from `@deepseek-ai/dsh-web-frontend/dist/manifest.webmanifest`, with a built-in copy only as a fallback. The route declares `auth: "anonymous"`: routes default to required auth since 0.2.2, and a manifest is public like the static file it replaced. |
-| Browser | `client.js` | While an overlay actually exists, sets `data-windows-titlebar` on `<html>`, publishes `--dsh-windows-titlebar-height` from `env(titlebar-area-height)` and restores the drag rules; removes every trace on disposal. |
+| Browser | `client.js` | While an overlay actually exists, sets `data-windows-titlebar` on `<html>`, publishes `--dsh-windows-titlebar-height` from `env(titlebar-area-height)`, restores the drag rules and keeps `<meta name="theme-color">` on the active theme's caption fill; removes every trace on disposal. |
 
 ### Titlebar mode
 
@@ -75,7 +75,12 @@ sees it, and no CSS-module hash class names are involved.
 
 - No dependencies, no build step: the package is plain ES modules, installable
   from npm or straight from the repository.
-- **The caption chrome backdrop**: on refresh the browser occasionally paints
+- **The caption chrome backdrop**: the browser paints the backdrop behind the
+  caption buttons from `theme_color`. The plugin aligns it with the app's own
+  caption fill (`--dsw-specific-sidebar-fill`: `#f9fafb` light, `#1b1b1c`
+  dark) — the manifest declares the light default and the page's
+  `<meta name="theme-color">` tracks the active theme — so the strip is one
+  colour. On refresh the browser occasionally paints
   its own backdrop behind the caption buttons before the app repaints, which
   shows as a brief colour mismatch in the top-right corner. That is exactly what
   the [`::window-controls-overlay`](https://github.com/WICG/window-controls-overlay/issues/67)
@@ -83,8 +88,8 @@ sees it, and no CSS-module hash class names are involved.
   `::window-controls-overlay { background: transparent }` (two separate rules so
   an unsupported form cannot invalidate the other). The proposal is not
   implemented, so browsers drop them as unknown selectors today, and they will
-  take effect automatically once it lands. Until then only the manifest's
-  `theme_color` can influence that backdrop.
+  take effect automatically once it lands. Until then `theme_color` decides
+  that backdrop, and the plugin already aligns it with the caption fill.
 - The plugin targets a small set of frontend hooks: the
   `html[data-windows-titlebar]` mode, `--dsh-windows-titlebar-height`,
   `data-window-drag` and the `env(titlebar-area-height)` overlay signal. A

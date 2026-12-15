@@ -29,6 +29,14 @@ export const inject = ["webServer"];
 const MANIFEST_ROUTE = "/manifest.webmanifest";
 /** Manifest display mode that turns on the window controls overlay. */
 const OVERLAY_DISPLAY = "window-controls-overlay";
+/**
+ * Color the app paints behind its titlebar and sidebar (light theme's
+ * `--dsw-specific-sidebar-fill`). The browser paints the caption buttons'
+ * backdrop from `theme_color`, so a white manifest theme would leave a white
+ * strip beside the app's own caption; the client keeps this in step with the
+ * active theme through `<meta name="theme-color">`.
+ */
+const CAPTION_BACKDROP = "#f9fafb";
 const CONTENT_TYPE = "application/manifest+json; charset=utf-8";
 
 /**
@@ -43,7 +51,7 @@ const FALLBACK_MANIFEST = {
   scope: "./",
   display: "standalone",
   background_color: "#ffffff",
-  theme_color: "#ffffff",
+  theme_color: CAPTION_BACKDROP,
   icons: [
     { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
@@ -92,7 +100,7 @@ export function withOverlayDisplay(manifest) {
     ? manifest.display_override.filter((value) => typeof value === "string")
     : [];
   const display_override = declared.includes(OVERLAY_DISPLAY) ? declared : [OVERLAY_DISPLAY, ...declared];
-  return { ...manifest, display_override };
+  return { ...manifest, display_override, theme_color: CAPTION_BACKDROP };
 }
 
 /**

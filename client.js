@@ -13,7 +13,9 @@
  *   1. stamp `data-windows-titlebar` and publish the caption height measured
  *      from `env(titlebar-area-height)`;
  *   2. keep rows marked `data-window-drag` draggable and their interactive
- *      descendants clickable (the shell's own gate is macOS-only).
+ *      descendants clickable (the shell's own gate is macOS-only);
+ *   3. keep `<meta name="theme-color">` on the shell's caption fill so the
+ *      browser paints the caption buttons' backdrop in the same colour.
  *
  * Everything else — frame padding, card radius, the sidebar toggle seat,
  * dialog clearance — is the shell's layout. In a plain tab, and on browsers
@@ -27,6 +29,8 @@ window.__ModuleLoader__.load({
     const ACTIVE_ATTR = 'data-windows-titlebar'
     /** Caption height the shell's frame and floating layers read. */
     const HEIGHT_VAR = '--dsh-windows-titlebar-height'
+    /** Fill the shell paints behind its caption and sidebar. */
+    const CAPTION_FILL = 'var(--dsw-specific-sidebar-fill)'
     const OVERLAY = typeof navigator === 'undefined' ? undefined : navigator.windowControlsOverlay
 
     /** Only the scope-specific additions; the band itself is the shell's. */
@@ -54,6 +58,29 @@ window.__ModuleLoader__.load({
           const probe = document.createElement('div')
           probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(titlebar-area-height,0px);visibility:hidden;pointer-events:none;'
           ;(document.body ?? root).append(probe)
+          /* The browser paints the caption buttons' backdrop from the page's
+             theme-color. Follow the shell's caption fill, and the active
+             theme's value of it, so the strip is one colour edge to edge. */
+          const meta = document.createElement('meta')
+          meta.name = 'theme-color'
+          const colorProbe = document.createElement('div')
+          colorProbe.style.cssText = `position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;background:${CAPTION_FILL};`
+          ;(document.body ?? root).append(colorProbe)
+          const syncThemeColor = () => {
+            const fill = getComputedStyle(colorProbe).backgroundColor
+            if (fill !== '' && fill !== 'rgba(0, 0, 0, 0)') meta.content = fill
+          }
+          const syncMeta = (active) => {
+            if (!active) {
+              meta.remove()
+              return
+            }
+            syncThemeColor()
+            if (!meta.isConnected) document.head.append(meta)
+          }
+          const themeObserver = new MutationObserver(() => syncMeta(root.hasAttribute(ACTIVE_ATTR)))
+          themeObserver.observe(document.body ?? root, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+          themeObserver.observe(root, { attributes: true, attributeFilter: ['data-platform'] })
 
           let frame
           const evaluate = () => {
@@ -61,10 +88,12 @@ window.__ModuleLoader__.load({
             if (height <= 0) {
               root.removeAttribute(ACTIVE_ATTR)
               root.style.removeProperty(HEIGHT_VAR)
+              syncMeta(false)
               return
             }
             root.style.setProperty(HEIGHT_VAR, `${height}px`)
             root.setAttribute(ACTIVE_ATTR, '')
+            syncMeta(true)
           }
           const schedule = () => {
             if (frame !== undefined) return
@@ -84,7 +113,10 @@ window.__ModuleLoader__.load({
             if (frame !== undefined) cancelAnimationFrame(frame)
             OVERLAY?.removeEventListener('geometrychange', schedule)
             window.removeEventListener('resize', schedule)
+            themeObserver.disconnect()
             probe.remove()
+            colorProbe.remove()
+            meta.remove()
             style.remove()
             root.removeAttribute(ACTIVE_ATTR)
             root.style.removeProperty(HEIGHT_VAR)
