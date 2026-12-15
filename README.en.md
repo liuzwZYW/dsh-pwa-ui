@@ -40,7 +40,7 @@ activates the titlebar mode there too.
 | Half | File | Responsibility |
 | --- | --- | --- |
 | Host | `index.js` | Claims the exact route `/manifest.webmanifest` and answers with the shipped manifest plus `display_override: ["window-controls-overlay"]` first; every other field (`name`, `short_name`, `start_url`, `scope`, `display`, `icons`) is passed through from `@deepseek-ai/dsh-web-frontend/dist/manifest.webmanifest`, with a built-in copy only as a fallback. The route declares `auth: "anonymous"`: routes default to required auth since 0.2.2, and a manifest is public like the static file it replaced. |
-| Browser | `client.js` | While an overlay actually exists, sets `data-windows-titlebar` on `<html>`, publishes `--dsh-windows-titlebar-height` from `env(titlebar-area-height)`, restores the drag rules and keeps `<meta name="theme-color">` on the active theme's caption fill; removes every trace on disposal. |
+| Browser | `client.js` | While an overlay actually exists, sets `data-windows-titlebar` on `<html>`, publishes `--dsh-windows-titlebar-height` from `env(titlebar-area-height)`, restores the drag rules and adopts the page's existing `<meta name="theme-color">`, re-asserting the caption fill after theme or style changes (restoring the presenter's value when the overlay goes away); removes every trace on disposal. |
 
 ### Titlebar mode
 
@@ -78,9 +78,10 @@ sees it, and no CSS-module hash class names are involved.
 - **The caption chrome backdrop**: the browser paints the backdrop behind the
   caption buttons from `theme_color`. The plugin aligns it with the app's own
   caption fill (`--dsw-specific-sidebar-fill`: `#f9fafb` light, `#1b1b1c`
-  dark) — the manifest declares the light default and the page's
-  `<meta name="theme-color">` tracks the active theme — so the strip is one
-  colour. On refresh the browser occasionally paints
+  dark) — the manifest declares the light default, and since DSH 0.3's theme
+  presenter re-writes `<meta name="theme-color">` to the page background
+  (white), the plugin adopts that meta and re-asserts the caption fill after
+  every theme or stylesheet change — so the strip is one colour. On refresh the browser occasionally paints
   its own backdrop behind the caption buttons before the app repaints, which
   shows as a brief colour mismatch in the top-right corner. That is exactly what
   the [`::window-controls-overlay`](https://github.com/WICG/window-controls-overlay/issues/67)

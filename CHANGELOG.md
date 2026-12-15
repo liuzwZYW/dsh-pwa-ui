@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.2
+
+- 2.0.1 的 theme-color 修复在真实窗口里没有效果：DSH 0.3 的主题 presenter
+  自己持有一个 `meta[name="theme-color"]`，在每次主题应用和样式表安装后都把它
+  重置为页面背景色（白色），而插件原先自建的 meta 在主题样式表尚未安装时就以
+  空内容追加、并与 presenter 的 meta 互相竞争，浏览器最终取到白色。
+  现在客户端改为接管 presenter 的那个 meta：等标题栏填色变量可用后写入，
+  监听 head 的 meta 内容与样式变化、主题切换，每次被 presenter 改回后重新写回
+  填色；overlay 失效或卸载时把 presenter 的值还原为页面背景色。
+
 ## 2.0.1
 
 - The caption buttons' backdrop (painted by the browser) was white while the

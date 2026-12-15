@@ -8,14 +8,26 @@
  * only reads the caption height from `--dsh-windows-titlebar-height`, which a
  * browser cannot know and a desktop shell supplies.
  *
- * So this half does exactly two things, and only in a window that actually
+ * So this half does exactly three things, and only in a window that actually
  * owns a Window Controls Overlay:
  *   1. stamp `data-windows-titlebar` and publish the caption height measured
  *      from `env(titlebar-area-height)`;
  *   2. keep rows marked `data-window-drag` draggable and their interactive
  *      descendants clickable (the shell's own gate is macOS-only);
- *   3. keep `<meta name="theme-color">` on the shell's caption fill so the
- *      browser paints the caption buttons' backdrop in the same colour.
+ *   3. keep the document's `<meta name="theme-color">` (owned by the shell's
+ *      theme presenter, which normally sets it to the page background) on the
+ *      caption fill while the overlay is active, so the browser paints the
+ *      caption buttons' backdrop in the same colour as the app's caption band.
+ *
+ * The theme presenter sets its meta to the body background (white), not the
+ * caption fill, and refreshes it whenever a stylesheet is installed or the
+ * theme changes. So we adopt that one meta element and re-assert the caption
+ * fill on every change; when the presenter has not mounted its meta yet we
+ * create our own fallback and hand over once theirs appears. The fill is read
+ * from a probe carrying `background: var(--dsw-specific-sidebar-fill)`, which
+ * only resolves after the theme stylesheet is installed — so the assertion
+ * keeps retrying until a colour is actually there, and re-reads it on every
+ * theme/style change.
  *
  * Everything else — frame padding, card radius, the sidebar toggle seat,
  * dialog clearance — is the shell's layout. In a plain tab, and on browsers
@@ -31,6 +43,9 @@ window.__ModuleLoader__.load({
     const HEIGHT_VAR = '--dsh-windows-titlebar-height'
     /** Fill the shell paints behind its caption and sidebar. */
     const CAPTION_FILL = 'var(--dsw-specific-sidebar-fill)'
+    /** Marks the fallback meta this bundle created (the presenter's is unmarked). */
+    const META_MARK = 'data-dsh-wco-meta'
+    const THEME_META_SELECTOR = 'meta[name="theme-color"]'
     const OVERLAY = typeof navigator === 'undefined' ? undefined : navigator.windowControlsOverlay
 
     /** Only the scope-specific additions; the band itself is the shell's. */
@@ -58,42 +73,126 @@ window.__ModuleLoader__.load({
           const probe = document.createElement('div')
           probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(titlebar-area-height,0px);visibility:hidden;pointer-events:none;'
           ;(document.body ?? root).append(probe)
-          /* The browser paints the caption buttons' backdrop from the page's
-             theme-color. Follow the shell's caption fill, and the active
-             theme's value of it, so the strip is one colour edge to edge. */
-          const meta = document.createElement('meta')
-          meta.name = 'theme-color'
+          /* Reads the shell's caption fill; needs the theme stylesheet to be
+             installed before the computed background is anything but transparent. */
           const colorProbe = document.createElement('div')
           colorProbe.style.cssText = `position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;background:${CAPTION_FILL};`
           ;(document.body ?? root).append(colorProbe)
-          const syncThemeColor = () => {
+
+          /** A detached fallback meta we own, until the presenter's meta appears. */
+          let ownMeta
+          /** Whatever the presenter's meta held before we overwrote it. */
+          let savedContent
+
+          const readFill = () => {
             const fill = getComputedStyle(colorProbe).backgroundColor
-            if (fill !== '' && fill !== 'rgba(0, 0, 0, 0)') meta.content = fill
+            return fill === '' || fill === 'rgba(0, 0, 0, 0)' || fill === 'transparent' ? null : fill
           }
-          const syncMeta = (active) => {
-            if (!active) {
-              meta.remove()
-              return
+          const isActive = () => root.hasAttribute(ACTIVE_ATTR)
+
+          /**
+           * The meta to assert on: the presenter's own element (first unmarked
+           * theme-color meta in head) if it exists, otherwise our fallback.
+           */
+          const targetMeta = () => {
+            const metas = document.head.querySelectorAll(THEME_META_SELECTOR)
+            const presenter = Array.from(metas).find((m) => !m.hasAttribute(META_MARK))
+            if (presenter !== undefined) {
+              if (ownMeta !== undefined) {
+                ownMeta.remove()
+                ownMeta = undefined
+              }
+              return presenter
             }
-            syncThemeColor()
-            if (!meta.isConnected) document.head.append(meta)
+            if (ownMeta === undefined || !ownMeta.isConnected) {
+              ownMeta = document.createElement('meta')
+              ownMeta.name = 'theme-color'
+              ownMeta.setAttribute(META_MARK, '')
+              document.head.append(ownMeta)
+            }
+            return ownMeta
           }
-          const themeObserver = new MutationObserver(() => syncMeta(root.hasAttribute(ACTIVE_ATTR)))
-          themeObserver.observe(document.body ?? root, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
-          themeObserver.observe(root, { attributes: true, attributeFilter: ['data-platform'] })
+
+          /** Keep the caption fill on the theme-color meta while the overlay is active. */
+          const assertThemeColor = () => {
+            if (!isActive()) return
+            const fill = readFill()
+            if (fill === null) return
+            const meta = targetMeta()
+            if (!meta.hasAttribute(META_MARK) && savedContent === undefined) savedContent = meta.content
+            if (meta.content !== fill) meta.content = fill
+          }
+
+          /** Hand the presenter's meta back its own value when the overlay is off. */
+          const releaseThemeColor = () => {
+            if (ownMeta !== undefined) {
+              ownMeta.remove()
+              ownMeta = undefined
+            }
+            if (savedContent !== undefined) {
+              const metas = document.head.querySelectorAll(THEME_META_SELECTOR)
+              const presenter = Array.from(metas).find((m) => !m.hasAttribute(META_MARK))
+              if (presenter !== undefined) {
+                presenter.content = getComputedStyle(document.body).backgroundColor
+              }
+              savedContent = undefined
+            }
+          }
+
+          /* The presenter writes the body background into its meta on theme
+             changes and style installs; re-assert right after every such write.
+             Also catches our fallback being replaced by the presenter's meta. */
+          let assertQueued = false
+          const queueAssert = () => {
+            if (assertQueued) return
+            assertQueued = true
+            queueMicrotask(() => {
+              assertQueued = false
+              if (isActive()) assertThemeColor()
+              else releaseThemeColor()
+            })
+          }
+          const headObserver = new MutationObserver(queueAssert)
+          headObserver.observe(document.head, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['content', META_MARK],
+          })
+          const themeObserver = new MutationObserver(queueAssert)
+          themeObserver.observe(document.body ?? root, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style'] })
+          themeObserver.observe(root, { attributes: true, attributeFilter: ['data-platform', 'style'] })
+
+          /* The theme stylesheet may install after our first pass; retry until
+             the probe yields a colour, then rely on the observers above. */
+          let retryTimer
+          let retries = 0
+          const retryThemeColor = () => {
+            if (!isActive() || readFill() !== null || retries >= 40) return
+            retries += 1
+            retryTimer = setTimeout(() => {
+              retryTimer = undefined
+              if (isActive()) {
+                assertThemeColor()
+                retryThemeColor()
+              }
+            }, 100)
+          }
 
           let frame
           const evaluate = () => {
             const height = probe.getBoundingClientRect().height
             if (height <= 0) {
+              releaseThemeColor()
               root.removeAttribute(ACTIVE_ATTR)
               root.style.removeProperty(HEIGHT_VAR)
-              syncMeta(false)
               return
             }
             root.style.setProperty(HEIGHT_VAR, `${height}px`)
             root.setAttribute(ACTIVE_ATTR, '')
-            syncMeta(true)
+            retries = 0
+            assertThemeColor()
+            retryThemeColor()
           }
           const schedule = () => {
             if (frame !== undefined) return
@@ -111,12 +210,14 @@ window.__ModuleLoader__.load({
 
           return () => {
             if (frame !== undefined) cancelAnimationFrame(frame)
+            if (retryTimer !== undefined) clearTimeout(retryTimer)
             OVERLAY?.removeEventListener('geometrychange', schedule)
             window.removeEventListener('resize', schedule)
+            headObserver.disconnect()
             themeObserver.disconnect()
+            releaseThemeColor()
             probe.remove()
             colorProbe.remove()
-            meta.remove()
             style.remove()
             root.removeAttribute(ACTIVE_ATTR)
             root.style.removeProperty(HEIGHT_VAR)
