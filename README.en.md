@@ -57,8 +57,9 @@ a 16px top-left corner. The plugin adds only two things:
   the environment drops to zero, as it does in fullscreen.
 - **Dragging**: the shell's `-webkit-app-region` gate is macOS-only, so
   `[data-window-drag]` rows (the session header, for one) become drag handles
-  again, while the same `no-drag` list (`button`, `a`, `[role=tab]`, floating
-  grips, …) keeps their controls clickable.
+  again, while the shell's own `no-drag` list is applied to their interactive
+  descendants (`button`, `a`, `[tabindex]`, `[role=tab]`, floating grips, …)
+  and to `[data-window-drag-exclude]` subtrees, keeping the controls clickable.
 
 The marker is written before React mounts, so `AppFrame`'s first render already
 sees it, and no CSS-module hash class names are involved.

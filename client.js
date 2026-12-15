@@ -52,9 +52,17 @@ window.__ModuleLoader__.load({
     const CSS = [
       /* Drag rows keep their role; the shell's own gate is macOS-only. */
       `html[${ACTIVE_ATTR}] [data-window-drag]{-webkit-app-region:drag;app-region:drag;}`,
-      /* Controls inside a drag row must still receive clicks. */
+      /* Controls inside a drag row must still receive clicks. Mirror the
+         shell's macOS rules (ui-web base.css): excluded regions, the body
+         recall flag and interactive descendants of every drag row. */
       `html[${ACTIVE_ATTR}] [data-window-drag-recall],`,
-      `html[${ACTIVE_ATTR}] [data-window-drag]:is(button,a,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="button"],[role="tab"],[role="tablist"],[role="menuitem"],[role="menu"],[role="dialog"],[role="listbox"],[role="option"],[role="switch"],[role="checkbox"],[role="radio"],[role="link"],[role="textbox"],header[data-dockkit-float-grip]>*){-webkit-app-region:no-drag;app-region:no-drag;}`,
+      `html[${ACTIVE_ATTR}] [data-window-drag-exclude],`,
+      `html[${ACTIVE_ATTR}] [data-window-drag-exclude] *,`,
+      `html[${ACTIVE_ATTR}] :where([data-window-drag],[data-window-drag-controls]) :is(button,a,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="checkbox"],[role="radio"],[role="switch"],[role="slider"],[role="combobox"],[role="textbox"]),`,
+      `html[${ACTIVE_ATTR}] header[data-dockkit-float-grip]>*{-webkit-app-region:no-drag;app-region:no-drag;}`,
+      /* A drag row covered by an inert layer (an open modal) stops dragging. */
+      `html[${ACTIVE_ATTR}] [inert],`,
+      `html[${ACTIVE_ATTR}] [inert] *{-webkit-app-region:initial;app-region:initial;}`,
       /* Forward-compatible: the spec lets the caption region be painted, and a
          transparent backdrop keeps whatever the app draws there visible. */
       '::window-controls-overlay{background:transparent;}',

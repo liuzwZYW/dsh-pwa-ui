@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.3
+
+- 修复 2.0.0 起标题栏周边按钮点不动：恢复拖拽把手时，`no-drag` 规则漏了后代
+  组合符（`[data-window-drag]:is(...)` 只匹配行元素本身），也没有处理 shell 的
+  `[data-window-drag-exclude]` 排除标记，导致会话 header 操作按钮、右侧面板
+  标签条（dockkit strip）里的下载/更多/折叠等按钮全部落在拖拽区里、收不到点击。
+  现在按 shell 的 macOS 规则把 `[data-window-drag]` / `[data-window-drag-controls]`
+  的交互后代、`[data-window-drag-exclude]` 子树与 `[data-window-drag-recall]`
+  标为 `no-drag`，并在 `[inert]` 层级下取消拖拽。
+
 ## 2.0.2
 
 - 2.0.1 的 theme-color 修复在真实窗口里没有效果：DSH 0.3 的主题 presenter

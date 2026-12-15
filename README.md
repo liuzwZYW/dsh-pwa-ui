@@ -35,7 +35,7 @@ dsh plugin --profile web add @liuzw/dsh-pwa-ui
 浏览器半身不做布局，布局是 DSH 0.3 自带的：`.frame` 顶部按 `--dsh-windows-titlebar-height` 留出条带并把它画成侧边栏底色，条带本身可拖动，折叠侧边栏的开关与「新会话」按钮浮在条带里，模态遮罩、浮动面板按 `--dsh-frame-overlay-top` / `--dsh-dockkit-float-top` 让位，内容区左上角切出 16px 圆角。插件只补两件事：
 
 - **高度**：`env(titlebar-area-height)` 量出浏览器实际占用的条带，写进 `--dsh-windows-titlebar-height`；`geometrychange` 与窗口缩放会重测，全屏（环境值归零）时自动退出该模式，回到普通布局。
-- **拖动**：shell 的 `-webkit-app-region` 规则只对 macOS 生效，这里把 `[data-window-drag]`（会话 header 等）恢复成拖拽把手，并按同一份 `no-drag` 名单（`button`、`a`、`[role=tab]`、浮动手柄等）保证控件可点。
+- **拖动**：shell 的 `-webkit-app-region` 规则只对 macOS 生效，这里把 `[data-window-drag]`（会话 header 等）恢复成拖拽把手，并按 shell 同一份名单把其中的后代控件（`button`、`a`、`[tabindex]`、`[role=tab]`、浮动手柄等）以及 `[data-window-drag-exclude]` 子树标成 `no-drag`，保证按钮可点。
 
 标记在 React 挂载之前写入，所以 `AppFrame` 第一次渲染就已经看到它；不依赖任何 CSS-module 哈希类名。
 
