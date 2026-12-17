@@ -13,7 +13,10 @@
  *   1. stamp `data-windows-titlebar` and publish the caption height measured
  *      from `env(titlebar-area-height)`;
  *   2. keep rows marked `data-window-drag` draggable and their interactive
- *      descendants clickable (the shell's own gate is macOS-only);
+ *      descendants clickable, and mirror the shell's macOS body-portal
+ *      subtraction so a portalled surface (modal, menu, popover) opened over
+ *      a drag row still receives the clicks on its own box (the shell's own
+ *      gate is macOS-only);
  *   3. keep the document's `<meta name="theme-color">` (owned by the shell's
  *      theme presenter, which normally sets it to the page background) on the
  *      caption fill while the overlay is active, so the browser paints the
@@ -58,6 +61,14 @@ window.__ModuleLoader__.load({
       `html[${ACTIVE_ATTR}] [data-window-drag-recall],`,
       `html[${ACTIVE_ATTR}] [data-window-drag-exclude],`,
       `html[${ACTIVE_ATTR}] [data-window-drag-exclude] *,`,
+      /* A surface portalled beside #root (modal, menu, popover) is painted in
+         front of the page, but app-region hit testing is geometry, not
+         stacking: a drag row behind it would still swallow the click. The
+         shell subtracts these boxes on macOS (ui-web base.css); mirror it so
+         dialogs opened over a drag header (the plugin manager's page head,
+         the session header, a dockkit strip) stay clickable. */
+      `html[${ACTIVE_ATTR}] body>:not(#root),`,
+      `html[${ACTIVE_ATTR}] body>[data-document-portal]>*{-webkit-app-region:no-drag;app-region:no-drag;}`,
       `html[${ACTIVE_ATTR}] :where([data-window-drag],[data-window-drag-controls]) :is(button,a,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="checkbox"],[role="radio"],[role="switch"],[role="slider"],[role="combobox"],[role="textbox"]),`,
       `html[${ACTIVE_ATTR}] header[data-dockkit-float-grip]>*{-webkit-app-region:no-drag;app-region:no-drag;}`,
       /* A drag row covered by an inert layer (an open modal) stops dragging. */

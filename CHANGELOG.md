@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.4
+
+- 修复设置弹窗等覆盖层（modal、菜单、浮层）的按钮点不动：弹窗右上角的
+  “打开配置文件”和关闭按钮正好盖在底层拖拽行（插件管理页头 `pageHead`、
+  会话 header 等 `data-window-drag`）上方，而 app-region 命中是几何区域、
+  不看堆叠顺序，底层拖拽框仍把点击吞成窗口拖动，窗口较小（弹窗垂直居中后
+  上移）时才会压到按钮，最大化后弹窗下移便“恢复”。现按 shell 的 macOS
+  规则（ui-web base.css）补上 `body>:not(#root)` 与
+  `body>[data-document-portal]>*` 的 `no-drag` 减法，让挂在 #root 之外的
+  覆盖层从拖拽区域中扣除。
+
 ## 2.0.3
 
 - 修复 2.0.0 起标题栏周边按钮点不动：恢复拖拽把手时，`no-drag` 规则漏了后代
