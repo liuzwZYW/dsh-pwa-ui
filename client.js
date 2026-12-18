@@ -16,7 +16,9 @@
  *      descendants clickable, and mirror the shell's macOS body-portal
  *      subtraction so a portalled surface (modal, menu, popover) opened over
  *      a drag row still receives the clicks on its own box (the shell's own
- *      gate is macOS-only);
+ *      gate is macOS-only). Only hit-testable boxes are subtracted: a
+ *      pointer-events:none host or display:contents wrapper has no box of
+ *      its own and must not punch a hole through the drag strip;
  *   3. keep the document's `<meta name="theme-color">` (owned by the shell's
  *      theme presenter, which normally sets it to the page background) on the
  *      caption fill while the overlay is active, so the browser paints the
@@ -48,6 +50,10 @@ window.__ModuleLoader__.load({
     const CAPTION_FILL = 'var(--dsw-specific-sidebar-fill)'
     /** Marks the fallback meta this bundle created (the presenter's is unmarked). */
     const META_MARK = 'data-dsh-wco-meta'
+    /** A body child with no clickable box of its own; the body rule skips it. */
+    const DRAG_HOST_ATTR = 'data-dsh-wco-drag-host'
+    /** A hit-testable descendant of such a host; it still subtracts itself. */
+    const DRAG_SURFACE_ATTR = 'data-dsh-wco-drag-surface'
     const THEME_META_SELECTOR = 'meta[name="theme-color"]'
     const OVERLAY = typeof navigator === 'undefined' ? undefined : navigator.windowControlsOverlay
 
@@ -64,11 +70,17 @@ window.__ModuleLoader__.load({
       /* A surface portalled beside #root (modal, menu, popover) is painted in
          front of the page, but app-region hit testing is geometry, not
          stacking: a drag row behind it would still swallow the click. The
-         shell subtracts these boxes on macOS (ui-web base.css); mirror it so
-         dialogs opened over a drag header (the plugin manager's page head,
-         the session header, a dockkit strip) stay clickable. */
-      `html[${ACTIVE_ATTR}] body>:not(#root),`,
-      `html[${ACTIVE_ATTR}] body>[data-document-portal]>*{-webkit-app-region:no-drag;app-region:no-drag;}`,
+         shell subtracts every body child on macOS (ui-web base.css); mirror it
+         so dialogs opened over a drag header (the plugin manager's page head,
+         the session header, a dockkit strip) stay clickable. But a body child
+         that cannot take a click itself — pointer-events:none, display:
+         contents, hidden or zero-sized — has no box to subtract, and its
+         geometry is still its descendants' boxes: a persistent wrapper (the
+         session manager's overlay root, a panel host, an icon sprite) would
+         blank out the caption drag strip. Skip those hosts and subtract the
+         hit-testable descendants the client marks instead. */
+      `html[${ACTIVE_ATTR}] body>:not(#root):not([${DRAG_HOST_ATTR}]),`,
+      `html[${ACTIVE_ATTR}] [${DRAG_SURFACE_ATTR}]{-webkit-app-region:no-drag;app-region:no-drag;}`,
       `html[${ACTIVE_ATTR}] :where([data-window-drag],[data-window-drag-controls]) :is(button,a,input,select,textarea,summary,[contenteditable="true"],[tabindex],[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="checkbox"],[role="radio"],[role="switch"],[role="slider"],[role="combobox"],[role="textbox"]),`,
       `html[${ACTIVE_ATTR}] header[data-dockkit-float-grip]>*{-webkit-app-region:no-drag;app-region:no-drag;}`,
       /* A drag row covered by an inert layer (an open modal) stops dragging. */
@@ -108,6 +120,89 @@ window.__ModuleLoader__.load({
             return fill === '' || fill === 'rgba(0, 0, 0, 0)' || fill === 'transparent' ? null : fill
           }
           const isActive = () => root.hasAttribute(ACTIVE_ATTR)
+
+          /**
+           * App-region hit testing subtracts rectangles and ignores stacking
+           * and pointer-events. A body child that can take a click subtracts
+           * its own box through CSS; one that cannot is a wrapper whose
+           * hit-testable descendants must be subtracted instead, or its
+           * transparent geometry would punch a hole through the drag strip.
+           */
+          const isHitTarget = (el) => {
+            const style = getComputedStyle(el)
+            if (
+              style.display === 'none' ||
+              style.display === 'contents' ||
+              style.visibility !== 'visible' ||
+              style.pointerEvents === 'none'
+            ) {
+              return false
+            }
+            const rect = el.getBoundingClientRect()
+            return rect.width > 0 && rect.height > 0
+          }
+          const dragHosts = new Set()
+          const dragSurfaces = new Set()
+          const clearDragMarks = () => {
+            for (const el of dragHosts) el.removeAttribute(DRAG_HOST_ATTR)
+            for (const el of dragSurfaces) el.removeAttribute(DRAG_SURFACE_ATTR)
+            dragHosts.clear()
+            dragSurfaces.clear()
+          }
+          const syncDragSurfaces = () => {
+            clearDragMarks()
+            if (!isActive() || document.body === null) return
+            for (const child of document.body.children) {
+              if (child.id === 'root' || isHitTarget(child)) continue
+              dragHosts.add(child)
+              child.setAttribute(DRAG_HOST_ATTR, '')
+              const stack = Array.from(child.children)
+              while (stack.length > 0) {
+                const node = stack.pop()
+                if (isHitTarget(node)) {
+                  dragSurfaces.add(node)
+                  node.setAttribute(DRAG_SURFACE_ATTR, '')
+                } else {
+                  for (const inner of node.children) stack.push(inner)
+                }
+              }
+            }
+          }
+          let dragFrame
+          const scheduleDragSync = () => {
+            if (dragFrame !== undefined) return
+            dragFrame = requestAnimationFrame(() => {
+              dragFrame = undefined
+              syncDragSurfaces()
+            })
+          }
+          const dragObserver = new MutationObserver((records) => {
+            if (!isActive()) return
+            for (const record of records) {
+              const target = record.target
+              if (target === document.body) {
+                scheduleDragSync()
+                return
+              }
+              if (target.nodeType !== Node.ELEMENT_NODE) continue
+              if (target.parentNode === document.body) {
+                scheduleDragSync()
+                return
+              }
+              for (const host of dragHosts) {
+                if (host.contains(target)) {
+                  scheduleDragSync()
+                  return
+                }
+              }
+            }
+          })
+          dragObserver.observe(document.body ?? root, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class', 'hidden'],
+          })
 
           /**
            * The meta to assert on: the presenter's own element (first unmarked
@@ -205,10 +300,12 @@ window.__ModuleLoader__.load({
               releaseThemeColor()
               root.removeAttribute(ACTIVE_ATTR)
               root.style.removeProperty(HEIGHT_VAR)
+              syncDragSurfaces()
               return
             }
             root.style.setProperty(HEIGHT_VAR, `${height}px`)
             root.setAttribute(ACTIVE_ATTR, '')
+            syncDragSurfaces()
             retries = 0
             assertThemeColor()
             retryThemeColor()
@@ -229,11 +326,14 @@ window.__ModuleLoader__.load({
 
           return () => {
             if (frame !== undefined) cancelAnimationFrame(frame)
+            if (dragFrame !== undefined) cancelAnimationFrame(dragFrame)
             if (retryTimer !== undefined) clearTimeout(retryTimer)
             OVERLAY?.removeEventListener('geometrychange', schedule)
             window.removeEventListener('resize', schedule)
             headObserver.disconnect()
             themeObserver.disconnect()
+            dragObserver.disconnect()
+            clearDragMarks()
             releaseThemeColor()
             probe.remove()
             colorProbe.remove()

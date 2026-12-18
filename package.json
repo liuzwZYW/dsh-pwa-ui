@@ -1,6 +1,6 @@
 {
   "name": "@liuzw/dsh-pwa-ui",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Window Controls Overlay title bar for the DSH web app (0.3+): the manifest opts in and the app's own top strip becomes the window caption. 为 DSH Web 应用清单启用 Window Controls Overlay，顶部条带即窗口标题栏。",
   "type": "module",
   "license": "MIT",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.5
+
+- 修复 2.0.4 之后主界面顶部无法拖动窗口：2.0.4 按 shell 的 macOS 规则给所有
+  `body` 子元素加 `no-drag`，但 app-region 命中是几何区域、不看 `pointer-events`
+  和堆叠顺序，像会话管理的 overlay 根节点（`#dsh-session-manager-overlay-root`，
+  常驻全屏 `pointer-events:none`）、侧栏宿主、图标 sprite 这类没有可点击盒子的
+  宿主也会把整条拖拽标题栏扣掉。现在只有真正能接收点击的盒子参与 `no-drag`：
+  拥有自身点击盒子的 `body` 子元素仍由 CSS 扣除；`pointer-events:none`、
+  `display:contents`、隐藏或零尺寸的宿主跳过自身，由客户端用 MutationObserver
+  追踪并给其中可命中的后代标记 `no-drag`，弹窗、菜单等浮层仍可点击。
+
 ## 2.0.4
 
 - 修复设置弹窗等覆盖层（modal、菜单、浮层）的按钮点不动：弹窗右上角的
